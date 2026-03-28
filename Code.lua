@@ -1,224 +1,207 @@
--- [[ ASTRA UI LIBRARY | MOBILE PREVIEW ]] --
+-- [[ ASTRA UI: ELITE EDITION (MOBILE OPTIMIZED) ]] --
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 
 local Astra = {
-    Tabs = {},
-    ActiveTab = nil,
-    Accent = Color3.fromRGB(0, 170, 255)
+    Accent = Color3.fromRGB(0, 255, 255),
+    Secondary = Color3.fromRGB(15, 15, 15),
+    Font = Enum.Font.GothamMedium,
+    FPSLimit = 120 -- Оптимизация под твой экран
 }
 
--- Вспомогательная функция для анимаций
-local function Ripple(obj)
-    spawn(function()
-        local ripple = Instance.new("Frame", obj)
-        ripple.BackgroundColor3 = Color3.new(1, 1, 1)
-        ripple.BackgroundTransparency = 0.6
-        ripple.Size = UDim2.new(0, 0, 0, 0)
-        ripple.Position = UDim2.new(0.5, 0, 0.5, 0)
-        Instance.new("UICorner", ripple).CornerRadius = UDim.new(1, 0)
-        
-        TweenService:Create(ripple, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {
-            Size = UDim2.new(1, 20, 1, 20),
-            Position = UDim2.new(-0.1, 0, -0.1, 0),
-            BackgroundTransparency = 1
-        }):Play()
-        wait(0.5)
-        ripple:Destroy()
-    end)
+local function CreateTween(obj, info, goal)
+    local tween = TweenService:Create(obj, TweenInfo.new(unpack(info)), goal)
+    tween:Play()
+    return tween
 end
 
-function Astra:CreateWindow(title)
+function Astra:CreateWindow(name)
     local Screen = Instance.new("ScreenGui", CoreGui)
-    Screen.Name = "AstraUI_" .. math.random(100, 999)
-    Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-    -- Плавающая кнопка (FAB)
+    Screen.Name = "AstraElite_" .. math.random(100, 999)
+    
+    -- Плавающая кнопка вызова
     local FAB = Instance.new("TextButton", Screen)
     FAB.Size = UDim2.fromOffset(50, 50)
-    FAB.Position = UDim2.new(0, 20, 0.5, 0)
-    FAB.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    FAB.Position = UDim2.new(0, 20, 0.4, 0)
+    FAB.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
     FAB.Text = "A"
     FAB.TextColor3 = self.Accent
+    FAB.TextSize = 22
     FAB.Font = Enum.Font.GothamBold
-    FAB.TextSize = 24
     Instance.new("UICorner", FAB).CornerRadius = UDim.new(1, 0)
     local FABStroke = Instance.new("UIStroke", FAB)
     FABStroke.Color = self.Accent
     FABStroke.Thickness = 2
-    FABStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
-    -- Перетаскивание кнопки
-    local dragging, dragStart, startPos
-    FAB.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true; dragStart = i.Position; startPos = FAB.Position end end)
-    UserInputService.InputChanged:Connect(function(i) if dragging and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
-        local delta = i.Position - dragStart
-        FAB.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-    end end)
-    UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
+    -- Умное перетаскивание
+    local dragData = {dragging = false, startPos = nil, inputStart = nil}
+    FAB.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragData.dragging = true
+            dragData.inputStart = i.Position
+            dragData.startPos = FAB.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if dragData.dragging and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
+            local delta = i.Position - dragData.inputStart
+            FAB.Position = UDim2.new(dragData.startPos.X.Scale, dragData.startPos.X.Offset + delta.X, dragData.startPos.Y.Scale, dragData.startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragData.dragging = false
+            -- Прилипание к ближайшему краю
+            local xPos = (FAB.AbsolutePosition.X > mouse.ViewSizeX / 2) and 0.9 or 0.05
+            CreateTween(FAB, {0.3, Enum.EasingStyle.Quart}, {Position = UDim2.new(xPos, 0, FAB.Position.Y.Scale, FAB.Position.Y.Offset)})
+        end
+    end)
 
-    -- Главное Окно
-    local Main = Instance.new("Frame", Screen)
-    Main.Size = UDim2.fromOffset(400, 280)
-    Main.Position = UDim2.new(0.5, -200, 0.5, -140)
-    Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    Main.BackgroundTransparency = 0.1
-    Main.Visible = false
-    Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 15)
-    
-    local MainStroke = Instance.new("UIStroke", Main)
-    MainStroke.Color = Color3.fromRGB(40, 40, 40)
-    MainStroke.Thickness = 1
+    -- Главный холст (CanvasGroup для мягкого появления)
+    local MainCanvas = Instance.new("CanvasGroup", Screen)
+    MainCanvas.Size = UDim2.fromOffset(450, 300)
+    MainCanvas.Position = UDim2.new(0.5, -225, 0.5, -150)
+    MainCanvas.BackgroundColor3 = self.Secondary
+    MainCanvas.GroupTransparency = 1
+    MainCanvas.Visible = false
+    Instance.new("UICorner", MainCanvas).CornerRadius = UDim.new(0, 16)
+    local MainStroke = Instance.new("UIStroke", MainCanvas)
+    MainStroke.Color = Color3.fromRGB(45, 45, 45)
+    MainStroke.Thickness = 1.5
 
-    -- Заголовок
-    local Header = Instance.new("Frame", Main)
-    Header.Size = UDim2.new(1, 0, 0, 45)
-    Header.BackgroundTransparency = 1
-    
-    local Title = Instance.new("TextLabel", Header)
-    Title.Text = "  " .. title
-    Title.Size = UDim2.new(1, 0, 1, 0)
-    Title.TextColor3 = Color3.new(1, 1, 1)
-    Title.Font = Enum.Font.GothamBold
-    Title.TextSize = 18
-    Title.TextXAlignment = Enum.TextXAlignment.Left
+    -- Сайдбар
+    local Sidebar = Instance.new("Frame", MainCanvas)
+    Sidebar.Size = UDim2.new(0, 140, 1, 0)
+    Sidebar.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+    Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 16)
 
-    -- Сайдбар (Вкладки)
-    local Sidebar = Instance.new("ScrollingFrame", Main)
-    Sidebar.Size = UDim2.new(0, 120, 1, -55)
-    Sidebar.Position = UDim2.new(0, 10, 0, 45)
-    Sidebar.BackgroundTransparency = 1
-    Sidebar.CanvasSize = UDim2.new(0,0,2,0)
-    Sidebar.ScrollBarThickness = 0
-    local SidebarLayout = Instance.new("UIListLayout", Sidebar)
-    SidebarLayout.Padding = UDim.new(0, 5)
+    local TabContainer = Instance.new("ScrollingFrame", Sidebar)
+    TabContainer.Size = UDim2.new(1, 0, 1, -50)
+    TabContainer.Position = UDim2.new(0, 0, 0, 45)
+    TabContainer.BackgroundTransparency = 1
+    TabContainer.ScrollBarThickness = 0
+    local TabList = Instance.new("UIListLayout", TabContainer)
+    TabList.Padding = UDim.new(0, 5)
+    TabList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-    -- Контейнер для контента
-    local Container = Instance.new("Frame", Main)
-    Container.Size = UDim2.new(1, -145, 1, -55)
-    Container.Position = UDim2.new(0, 135, 0, 45)
-    Container.BackgroundTransparency = 1
+    -- Контейнер страниц
+    local PageContainer = Instance.new("Frame", MainCanvas)
+    PageContainer.Size = UDim2.new(1, -155, 1, -20)
+    PageContainer.Position = UDim2.new(0, 150, 0, 10)
+    PageContainer.BackgroundTransparency = 1
 
+    -- Логика Открытия
     FAB.MouseButton1Click:Connect(function()
-        Main.Visible = not Main.Visible
-        Ripple(FAB)
+        if not MainCanvas.Visible then
+            MainCanvas.Visible = true
+            CreateTween(MainCanvas, {0.4, Enum.EasingStyle.Quart}, {GroupTransparency = 0})
+        else
+            local tw = CreateTween(MainCanvas, {0.3, Enum.EasingStyle.Quart}, {GroupTransparency = 1})
+            tw.Completed:Connect(function() MainCanvas.Visible = false end)
+        end
     end)
 
     local Tabs = {}
 
-    function Tabs:CreateTab(name)
-        local TabBtn = Instance.new("TextButton", Sidebar)
-        TabBtn.Size = UDim2.new(1, 0, 0, 35)
-        TabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    function Tabs:CreateTab(name, icon)
+        local TabBtn = Instance.new("TextButton", TabContainer)
+        TabBtn.Size = UDim2.new(0.9, 0, 0, 38)
+        TabBtn.BackgroundColor3 = Astra.Accent
         TabBtn.BackgroundTransparency = 1
         TabBtn.Text = name
-        TabBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
-        TabBtn.Font = Enum.Font.GothamSemibold
+        TabBtn.Font = Astra.Font
+        TabBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
         TabBtn.TextSize = 14
-        Instance.new("UICorner", TabBtn)
+        Instance.new("UICorner", TabBtn).CornerRadius = UDim.new(0, 8)
 
-        local Page = Instance.new("ScrollingFrame", Container)
+        local Page = Instance.new("ScrollingFrame", PageContainer)
         Page.Size = UDim2.new(1, 0, 1, 0)
         Page.BackgroundTransparency = 1
         Page.Visible = false
-        Page.CanvasSize = UDim2.new(0,0,5,0)
         Page.ScrollBarThickness = 2
+        Page.CanvasSize = UDim2.new(0,0,0,0)
         local PageLayout = Instance.new("UIListLayout", Page)
-        PageLayout.Padding = UDim.new(0, 8)
+        PageLayout.Padding = UDim.new(0, 10)
+        PageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            Page.CanvasSize = UDim2.new(0,0,0,PageLayout.AbsoluteContentSize.Y + 20)
+        end)
 
         TabBtn.MouseButton1Click:Connect(function()
-            for _, v in pairs(Container:GetChildren()) do v.Visible = false end
-            for _, v in pairs(Sidebar:GetChildren()) do 
-                if v:IsA("TextButton") then TweenService:Create(v, TweenInfo.new(0.3), {BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(150, 150, 150)}):Play() end 
+            for _, p in pairs(PageContainer:GetChildren()) do p.Visible = false end
+            for _, t in pairs(TabContainer:GetChildren()) do 
+                if t:IsA("TextButton") then CreateTween(t, {0.2}, {BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(180, 180, 180)}) end
             end
             Page.Visible = true
-            TweenService:Create(TabBtn, TweenInfo.new(0.3), {BackgroundTransparency = 0.8, TextColor3 = Astra.Accent}):Play()
+            CreateTween(TabBtn, {0.2}, {BackgroundTransparency = 0.9, TextColor3 = Astra.Accent})
         end)
 
         local Elements = {}
 
-        -- Кнопка
-        function Elements:CreateButton(text, callback)
-            local B = Instance.new("TextButton", Page)
-            B.Size = UDim2.new(1, -10, 0, 40)
-            B.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-            B.Text = text
-            B.TextColor3 = Color3.new(1, 1, 1)
-            B.Font = Enum.Font.Gotham
-            B.AutoButtonColor = false
-            Instance.new("UICorner", B)
-            
-            B.MouseButton1Click:Connect(function()
-                Ripple(B)
-                callback()
-            end)
-        end
-
-        -- Переключатель (Toggle)
         function Elements:CreateToggle(text, callback)
-            local T = Instance.new("TextButton", Page)
-            T.Size = UDim2.new(1, -10, 0, 40)
-            T.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-            T.Text = "  " .. text
-            T.TextColor3 = Color3.fromRGB(200, 200, 200)
-            T.Font = Enum.Font.Gotham
-            T.TextXAlignment = Enum.TextXAlignment.Left
-            Instance.new("UICorner", T)
+            local TFrame = Instance.new("TextButton", Page)
+            TFrame.Size = UDim2.new(1, -5, 0, 45)
+            TFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+            TFrame.Text = "  " .. text
+            TFrame.Font = Astra.Font
+            TFrame.TextColor3 = Color3.fromRGB(220, 220, 220)
+            TFrame.TextSize = 14
+            TFrame.TextXAlignment = Enum.TextXAlignment.Left
+            Instance.new("UICorner", TFrame)
             
-            local Indicator = Instance.new("Frame", T)
-            Indicator.Size = UDim2.new(0, 30, 0, 16)
-            Indicator.Position = UDim2.new(1, -40, 0.5, -8)
-            Indicator.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+            local Indicator = Instance.new("Frame", TFrame)
+            Indicator.Size = UDim2.new(0, 34, 0, 18)
+            Indicator.Position = UDim2.new(1, -45, 0.5, -9)
+            Indicator.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
             Instance.new("UICorner", Indicator).CornerRadius = UDim.new(1, 0)
             
             local Dot = Instance.new("Frame", Indicator)
-            Dot.Size = UDim2.new(0, 12, 0, 12)
-            Dot.Position = UDim2.new(0, 2, 0.5, -6)
+            Dot.Size = UDim2.new(0, 14, 0, 14)
+            Dot.Position = UDim2.new(0, 2, 0.5, -7)
             Dot.BackgroundColor3 = Color3.new(1, 1, 1)
             Instance.new("UICorner", Dot).CornerRadius = UDim.new(1, 0)
 
             local state = false
-            T.MouseButton1Click:Connect(function()
+            TFrame.MouseButton1Click:Connect(function()
                 state = not state
-                local targetPos = state and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
-                local targetColor = state and Astra.Accent or Color3.fromRGB(60, 60, 60)
-                TweenService:Create(Dot, TweenInfo.new(0.2), {Position = targetPos}):Play()
-                TweenService:Create(Indicator, TweenInfo.new(0.2), {BackgroundColor3 = targetColor}):Play()
+                CreateTween(Dot, {0.2}, {Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)})
+                CreateTween(Indicator, {0.2}, {BackgroundColor3 = state and Astra.Accent or Color3.fromRGB(45, 45, 45)})
                 callback(state)
             end)
         end
 
-        -- Слайдер
         function Elements:CreateSlider(text, min, max, default, callback)
             local SFrame = Instance.new("Frame", Page)
-            SFrame.Size = UDim2.new(1, -10, 0, 50)
-            SFrame.BackgroundTransparency = 1
-            
-            local Label = Instance.new("TextLabel", SFrame)
-            Label.Text = text .. ": " .. default
-            Label.Size = UDim2.new(1, 0, 0, 20)
-            Label.TextColor3 = Color3.new(1,1,1)
-            Label.Font = Enum.Font.Gotham
-            Label.BackgroundTransparency = 1
-            
+            SFrame.Size = UDim2.new(1, -5, 0, 60)
+            SFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+            Instance.new("UICorner", SFrame)
+
+            local Title = Instance.new("TextLabel", SFrame)
+            Title.Size = UDim2.new(1, -10, 0, 30)
+            Title.Position = UDim2.new(0, 10, 0, 0)
+            Title.BackgroundTransparency = 1
+            Title.Text = text .. ": " .. default
+            Title.TextColor3 = Color3.new(1,1,1)
+            Title.Font = Astra.Font
+            Title.TextXAlignment = Enum.TextXAlignment.Left
+
             local Bar = Instance.new("Frame", SFrame)
-            Bar.Size = UDim2.new(1, 0, 0, 6)
-            Bar.Position = UDim2.new(0, 0, 0.7, 0)
+            Bar.Size = UDim2.new(0.9, 0, 0, 4)
+            Bar.Position = UDim2.new(0.05, 0, 0.75, 0)
             Bar.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
             Instance.new("UICorner", Bar)
-            
+
             local Fill = Instance.new("Frame", Bar)
-            Fill.Size = UDim2.new((default - min)/(max - min), 0, 1, 0)
+            Fill.Size = UDim2.new((default-min)/(max-min), 0, 1, 0)
             Fill.BackgroundColor3 = Astra.Accent
             Instance.new("UICorner", Fill)
 
             local function Update(input)
-                local pos = math.clamp((input.Position.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
-                Fill.Size = UDim2.new(pos, 0, 1, 0)
-                local val = math.floor(min + (max - min) * pos)
-                Label.Text = text .. ": " .. val
+                local ratio = math.clamp((input.Position.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
+                Fill.Size = UDim2.new(ratio, 0, 1, 0)
+                local val = math.floor(min + (max-min) * ratio)
+                Title.Text = text .. ": " .. val
                 callback(val)
             end
 
@@ -227,14 +210,48 @@ function Astra:CreateWindow(title)
 
         return Elements
     end
+
+    -- АВТОМАТИЧЕСКАЯ ВКЛАДКА НАСТРОЕК
+    local SettingsPage = Tabs:CreateTab("Settings")
     
+    SettingsPage:CreateToggle("FPS Monitor", function(s)
+        if s then
+            local fpsLabel = Instance.new("TextLabel", Screen)
+            fpsLabel.Position = UDim2.new(0.5, -50, 0, 10)
+            fpsLabel.Size = UDim2.new(0, 100, 0, 25)
+            fpsLabel.BackgroundColor3 = Color3.new(0,0,0)
+            fpsLabel.BackgroundTransparency = 0.5
+            fpsLabel.TextColor3 = Astra.Accent
+            fpsLabel.Font = Astra.Font
+            Instance.new("UICorner", fpsLabel)
+            
+            spawn(function()
+                while fpsLabel.Parent do
+                    local dt = wait(1)
+                    fpsLabel.Text = "FPS: " .. math.floor(1/dt)
+                end
+            end)
+        end
+    end)
+
+    SettingsPage:CreateToggle("Rainbow Accent", function(s)
+        _G.Rainbow = s
+        spawn(function()
+            while _G.Rainbow do
+                local hue = tick() % 5 / 5
+                Astra.Accent = Color3.fromHSV(hue, 0.8, 1)
+                FABStroke.Color = Astra.Accent
+                FAB.TextColor3 = Astra.Accent
+                wait()
+            end
+        end)
+    end)
+
+    SettingsPage:CreateToggle("Destroy UI", function(s)
+        if s then Screen:Destroy() end
+    end)
+
     return Tabs
 end
 
--- Пример инициализации:
-local UI = Astra:CreateWindow("ASTRA UI")
-local Main = UI:CreateTab("Main")
-
-Main:CreateToggle("Enable Cheat", function(s) print("Status:", s) end)
-Main:CreateSlider("Walkspeed", 16, 100, 16, function(v) print("Speed:", v) end)
-Main:CreateButton("Destroy UI", function() CoreGui:FindFirstChildOfClass("ScreenGui"):Destroy() end)
+return Astra
